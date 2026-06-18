@@ -72,42 +72,39 @@ export default function CatalogClient({
         </h1>
       </div>
 
-      {/* FILTERS — горизонтальный скролл на мобиле */}
-      <div className="mb-8 md:mb-12">
-        <div className="overflow-x-auto scrollbar-hide">
-          <div className="flex justify-start sm:justify-center gap-2 md:gap-3 px-4 md:px-6 min-w-min">
-            {/* ALL */}
-            <button
-              onClick={clearAll}
-              className={cn(
-                "flex-shrink-0 rounded-full px-4 md:px-6 py-2 text-[11px] sm:text-xs md:text-sm uppercase tracking-widest border transition-colors duration-200 whitespace-nowrap",
-                allSelected
-                  ? "bg-black text-white border-black"
-                  : "bg-white text-black border-black/30 hover:border-black",
-              )}
-            >
-              Все
-            </button>
+      {/* FILTERS */}
+      <div className="mb-8 md:mb-12 px-4 md:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-2 md:gap-3">
+          <button
+            onClick={clearAll}
+            className={cn(
+              "rounded-full px-4 md:px-6 py-2 text-[11px] sm:text-xs md:text-sm uppercase tracking-widest border transition-colors duration-200 whitespace-nowrap",
+              allSelected
+                ? "bg-black text-white border-black"
+                : "bg-white text-black border-black/30 hover:border-black",
+            )}
+          >
+            Все
+          </button>
 
-            {/* CATEGORIES */}
-            {categories.map((category) => {
-              const isActive = initialCategoryIds.includes(category.id);
-              return (
-                <button
-                  key={category.id}
-                  onClick={() => toggleCategory(category.id)}
-                  className={cn(
-                    "flex-shrink-0 rounded-full px-4 md:px-6 py-2 text-[11px] sm:text-xs md:text-sm uppercase tracking-widest border transition-colors duration-200 whitespace-nowrap",
-                    isActive
-                      ? "bg-black text-white border-black"
-                      : "bg-white text-black border-black/30 hover:border-black",
-                  )}
-                >
-                  {category.name}
-                </button>
-              );
-            })}
-          </div>
+          {categories.map((category) => {
+            const isActive = initialCategoryIds.includes(category.id);
+
+            return (
+              <button
+                key={category.id}
+                onClick={() => toggleCategory(category.id)}
+                className={cn(
+                  "rounded-full px-4 md:px-6 py-2 text-[11px] sm:text-xs md:text-sm uppercase tracking-widest border transition-colors duration-200 whitespace-nowrap",
+                  isActive
+                    ? "bg-black text-white border-black"
+                    : "bg-white text-black border-black/30 hover:border-black",
+                )}
+              >
+                {category.name}
+              </button>
+            );
+          })}
         </div>
       </div>
 
