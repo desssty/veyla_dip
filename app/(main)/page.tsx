@@ -52,9 +52,6 @@ export default async function HomePage() {
             <p className="text-[10px] sm:text-xs uppercase tracking-[0.4em] opacity-50 mb-2">
               Из коллекции
             </p>
-            <h2 className="text-xs sm:text-sm uppercase tracking-[0.3em] opacity-80">
-              Избранные товары
-            </h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 md:gap-4 max-w-6xl mx-auto">
             {latestProducts.map((product: any) => (

@@ -92,7 +92,7 @@ export default function ProductForm({ product }: { product?: Product }) {
     }
 
     const items: NewImage[] = validFiles.map((file) => ({
-      id: crypto.randomUUID(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       file,
       preview: URL.createObjectURL(file),
     }));
@@ -125,51 +125,51 @@ export default function ProductForm({ product }: { product?: Product }) {
 
   const totalImages = existing.length + newImages.length;
 
-  const handleSubmit = async (formData: FormData) => {
-    setError("");
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  setError("");
 
-    if (totalImages === 0) {
-      setError("Добавьте хотя бы одну фотографию");
-      return;
-    }
+  if (totalImages === 0) {
+    setError("Добавьте хотя бы одну фотографию");
+    return;
+  }
 
-    setIsLoading(true);
+  setIsLoading(true);
 
-    // Преобразуем цену рубли → копейки
-    const priceInRubles = formData.get("priceInCents");
-    if (priceInRubles) {
-      const priceInCents = Math.round(
-        parseFloat(priceInRubles as string) * 100,
-      );
-      formData.set("priceInCents", priceInCents.toString());
-    }
+  const formData = new FormData(e.currentTarget);
 
-    // ID существующих картинок, которые оставляем
-    existing.forEach((img) => {
-      formData.append("keepImageIds", img.id);
-    });
+  const priceInRubles = formData.get("priceInCents");
+  if (priceInRubles) {
+    const priceInCents = Math.round(
+      parseFloat(priceInRubles as string) * 100,
+    );
+    formData.set("priceInCents", priceInCents.toString());
+  }
 
-    // Файлы новых изображений
-    newImages.forEach((item) => {
-      formData.append(isEdit ? "newImages" : "images", item.file);
-    });
+  existing.forEach((img) => {
+    formData.append("keepImageIds", img.id);
+  });
 
-    const result = isEdit
-      ? await updateProduct(formData)
-      : await createProduct(formData);
+  newImages.forEach((item) => {
+    formData.append(isEdit ? "newImages" : "images", item.file);
+  });
 
-    if (result.success) {
-      window.location.href = "/admin/products";
-    } else {
-      setError(result.error || "Ошибка при сохранении");
-      setIsLoading(false);
-    }
-  };
+  const result = isEdit
+    ? await updateProduct(formData)
+    : await createProduct(formData);
+
+  if (result.success) {
+    window.location.href = "/admin/products";
+  } else {
+    setError(result.error || "Ошибка при сохранении");
+    setIsLoading(false);
+  }
+};
 
   return (
     <Card>
       <CardContent className="pt-6">
-        <form action={handleSubmit} className="space-y-8">
+        <form onSubmit={handleSubmit} className="space-y-8">
           {isEdit && <input type="hidden" name="id" value={product.id} />}
 
           {/* Название */}

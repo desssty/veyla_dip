@@ -1,6 +1,7 @@
 // actions/admin/collections.ts
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
@@ -17,6 +18,18 @@ import {
 } from "@/lib/form-helpers";
 import { uploadOptionalImage, cleanupImages } from "@/lib/image-helpers";
 import { softDeleteData, restoreData, notDeleted } from "@/lib/soft-delete";
+
+function revalidateCollectionPaths(id?: string) {
+  revalidatePath("/admin/collections");
+  revalidatePath("/collections");
+  // Если меняется коллекция — могут поменяться и товары
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  if (id) {
+    revalidatePath(`/admin/collections/${id}/edit`);
+    revalidatePath(`/collections/${id}`);
+  }
+}
 
 // PUBLIC
 export async function getCollections(q?: string): Promise<ActionResult<any[]>> {
@@ -67,13 +80,6 @@ export async function getCollectionById(
   }
 }
 
-/**
- * Создание коллекции.
- * formData:
- *   name (required)
- *   description (optional)
- *   images (multiple) — input type="file" name="images" multiple
- */
 export async function createCollection(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
@@ -86,7 +92,6 @@ export async function createCollection(
     const files = getFiles(formData, "images");
     if (files.length === 0) return failure("Добавьте хотя бы одну фотографию");
 
-    // Загружаем все файлы. Если что-то упало — чистим то, что успели.
     const uploadedUrls: string[] = [];
     try {
       for (const file of files) {
@@ -104,6 +109,7 @@ export async function createCollection(
         },
       });
 
+      revalidateCollectionPaths(collection.id);
       return success({ id: collection.id });
     } catch (err) {
       await cleanupImages(uploadedUrls);
@@ -114,13 +120,6 @@ export async function createCollection(
   }
 }
 
-/**
- * Обновление коллекции.
- * formData:
- *   id, name, description
- *   keepImageIds — массив id оставляемых картинок (всё, чего тут нет, soft-удалится)
- *   newImages   — массив File[] (новые загрузки)
- */
 export async function updateCollection(
   formData: FormData,
 ): Promise<ActionResult<void>> {
@@ -140,7 +139,6 @@ export async function updateCollection(
     const keepIds = new Set(getStringArray(formData, "keepImageIds"));
     const newFiles = getFiles(formData, "newImages");
 
-    // Должна остаться хотя бы одна картинка
     if (keepIds.size === 0 && newFiles.length === 0) {
       return failure("В коллекции должна быть хотя бы одна фотография");
     }
@@ -176,9 +174,9 @@ export async function updateCollection(
         ),
       ]);
 
-      // удалить физические файлы только тех, что сняли
       await cleanupImages(toDelete.map((i) => i.url));
 
+      revalidateCollectionPaths(id);
       return successVoid();
     } catch (err) {
       await cleanupImages(uploadedUrls);
@@ -209,6 +207,7 @@ export async function deleteCollection(
       }),
     ]);
 
+    revalidateCollectionPaths(id);
     return successVoid();
   } catch (error: any) {
     return failure(error.message || "Ошибка при удалении коллекции");
@@ -221,6 +220,7 @@ export async function restoreCollection(
   try {
     await requireAdmin();
     await prisma.collection.update({ where: { id }, data: restoreData() });
+    revalidateCollectionPaths(id);
     return successVoid();
   } catch (error: any) {
     return failure(error.message || "Ошибка при восстановлении");

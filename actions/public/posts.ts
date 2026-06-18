@@ -40,7 +40,6 @@ export async function getApprovedPosts(): Promise<ActionResult<any[]>> {
           select: {
             id: true,
             name: true,
-            image: true,
           },
         },
         product: {

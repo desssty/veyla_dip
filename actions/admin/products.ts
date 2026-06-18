@@ -1,6 +1,7 @@
 // actions/admin/products.ts
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
@@ -17,6 +18,15 @@ import {
 } from "@/lib/form-helpers";
 import { uploadOptionalImage, cleanupImages } from "@/lib/image-helpers";
 import { softDeleteData, restoreData, notDeleted } from "@/lib/soft-delete";
+
+function revalidateProductPaths(id?: string) {
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  if (id) {
+    revalidatePath(`/admin/products/${id}/edit`);
+    revalidatePath(`/products/${id}`);
+  }
+}
 
 // PUBLIC — только активные товары в активных коллекциях
 export async function getProduct(id: string): Promise<ActionResult<any>> {
@@ -116,14 +126,6 @@ export async function getProductByIdAdmin(
   }
 }
 
-/**
- * Создание товара.
- * formData:
- *   name, description, priceInCents
- *   isAvailableForPurchase (optional, default true)
- *   subcategoryId, collectionId
- *   images — File[]
- */
 export async function createProduct(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
@@ -171,6 +173,7 @@ export async function createProduct(
         },
       });
 
+      revalidateProductPaths(product.id);
       return success({ id: product.id });
     } catch (err) {
       await cleanupImages(uploadedUrls);
@@ -181,14 +184,6 @@ export async function createProduct(
   }
 }
 
-/**
- * Обновление товара.
- * formData:
- *   id, name, description, priceInCents, isAvailableForPurchase,
- *   subcategoryId, collectionId,
- *   keepImageIds — массив id оставляемых картинок
- *   newImages    — File[]
- */
 export async function updateProduct(
   formData: FormData,
 ): Promise<ActionResult<void>> {
@@ -258,6 +253,8 @@ export async function updateProduct(
       ]);
 
       await cleanupImages(toDelete.map((i) => i.url));
+
+      revalidateProductPaths(id);
       return successVoid();
     } catch (err) {
       await cleanupImages(uploadedUrls);
@@ -282,6 +279,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<void>> {
       }),
     ]);
 
+    revalidateProductPaths(id);
     return successVoid();
   } catch (error: any) {
     return failure(error.message || "Ошибка при удалении товара");
@@ -292,6 +290,7 @@ export async function restoreProduct(id: string): Promise<ActionResult<void>> {
   try {
     await requireAdmin();
     await prisma.product.update({ where: { id }, data: restoreData() });
+    revalidateProductPaths(id);
     return successVoid();
   } catch (error: any) {
     return failure(error.message || "Ошибка при восстановлении");
@@ -314,6 +313,7 @@ export async function toggleProductAvailability(
       data: { isAvailableForPurchase: !product.isAvailableForPurchase },
     });
 
+    revalidateProductPaths(id);
     return successVoid();
   } catch {
     return failure("Ошибка при изменении доступности товара");

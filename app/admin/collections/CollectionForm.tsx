@@ -63,7 +63,7 @@ export default function CollectionForm({
     }
 
     const items: NewImage[] = validFiles.map((file) => ({
-      id: crypto.randomUUID(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       file,
       preview: URL.createObjectURL(file),
     }));
@@ -96,43 +96,43 @@ export default function CollectionForm({
 
   const totalImages = existing.length + newImages.length;
 
-  const handleSubmit = async (formData: FormData) => {
-    setError("");
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  setError("");
 
-    if (totalImages === 0) {
-      setError("Добавьте хотя бы одну фотографию");
-      return;
-    }
+  if (totalImages === 0) {
+    setError("Добавьте хотя бы одну фотографию");
+    return;
+  }
 
-    setIsLoading(true);
+  setIsLoading(true);
 
-    // ID существующих картинок, которые оставляем
-    existing.forEach((img) => {
-      formData.append("keepImageIds", img.id);
-    });
+  const formData = new FormData(e.currentTarget);
 
-    // Файлы новых изображений
-    newImages.forEach((item) => {
-      // при создании action ожидает поле "images", при обновлении — "newImages"
-      formData.append(isEdit ? "newImages" : "images", item.file);
-    });
+  existing.forEach((img) => {
+    formData.append("keepImageIds", img.id);
+  });
 
-    const result = isEdit
-      ? await updateCollection(formData)
-      : await createCollection(formData);
+  newImages.forEach((item) => {
+    formData.append(isEdit ? "newImages" : "images", item.file);
+  });
 
-    if (result.success) {
-      window.location.href = "/admin/collections";
-    } else {
-      setError(result.error || "Ошибка при сохранении");
-      setIsLoading(false);
-    }
-  };
+  const result = isEdit
+    ? await updateCollection(formData)
+    : await createCollection(formData);
+
+  if (result.success) {
+    window.location.href = "/admin/collections";
+  } else {
+    setError(result.error || "Ошибка при сохранении");
+    setIsLoading(false);
+  }
+};
 
   return (
     <Card>
       <CardContent className="pt-6">
-        <form action={handleSubmit} className="space-y-8">
+        <form onSubmit={handleSubmit} className="space-y-8">
           {isEdit && <input type="hidden" name="id" value={collection.id} />}
 
           {/* Название */}
