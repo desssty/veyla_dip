@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guards";
 import { success, failure, ActionResult } from "@/lib/action-result";
 import { getString } from "@/lib/form-helpers";
+import { cleanupImages } from "@/lib/image-helpers";
 
 /**
  * Одобрение поста
@@ -118,16 +119,11 @@ export async function deletePost(postId: string): Promise<ActionResult<void>> {
 
     if (!post) return failure("Пост не найден");
 
-    // Удаляем пост из базы
     await prisma.post.delete({
       where: { id: postId },
     });
 
-    // TODO: При необходимости — удалить файл изображения с диска
-    // if (post.imageUrl) {
-    //   const filePath = path.join(process.cwd(), 'public', post.imageUrl);
-    //   await fs.unlink(filePath).catch(() => {}); // не падаем если файл не найден
-    // }
+    await cleanupImages([post.imageUrl]);
 
     return success(undefined);
   } catch (error: any) {

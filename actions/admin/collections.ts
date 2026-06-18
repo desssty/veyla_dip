@@ -156,17 +156,20 @@ export async function updateCollection(
         .filter((img) => keepIds.has(img.id))
         .reduce((m, img) => Math.max(m, img.order), -1);
 
+      const deleteIds = toDelete.map((img) => img.id);
+
       await prisma.$transaction([
         prisma.collection.update({
           where: { id },
           data: { name, description },
         }),
-        ...toDelete.map((img) =>
-          prisma.collectionImage.update({
-            where: { id: img.id },
-            data: softDeleteData(),
-          }),
-        ),
+        ...(deleteIds.length
+          ? [
+              prisma.collectionImage.deleteMany({
+                where: { id: { in: deleteIds } },
+              }),
+            ]
+          : []),
         ...uploadedUrls.map((url, i) =>
           prisma.collectionImage.create({
             data: { url, order: maxOrder + 1 + i, collectionId: id },
@@ -195,17 +198,10 @@ export async function deleteCollection(
     const coll = await prisma.collection.findUnique({ where: { id } });
     if (!coll) return failure("Коллекция не найдена");
 
-    await prisma.$transaction([
-      prisma.collection.update({ where: { id }, data: softDeleteData() }),
-      prisma.collectionImage.updateMany({
-        where: { collectionId: id, deletedAt: null },
-        data: softDeleteData(),
-      }),
-      prisma.product.updateMany({
-        where: { collectionId: id, deletedAt: null },
-        data: softDeleteData(),
-      }),
-    ]);
+    await prisma.collection.update({
+      where: { id },
+      data: softDeleteData(),
+    });
 
     revalidateCollectionPaths(id);
     return successVoid();
@@ -219,7 +215,10 @@ export async function restoreCollection(
 ): Promise<ActionResult<void>> {
   try {
     await requireAdmin();
-    await prisma.collection.update({ where: { id }, data: restoreData() });
+    await prisma.collection.update({
+      where: { id },
+      data: restoreData(),
+    });
     revalidateCollectionPaths(id);
     return successVoid();
   } catch (error: any) {

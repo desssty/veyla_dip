@@ -23,10 +23,7 @@ function normalizeFolder(folder = "common") {
     .filter(Boolean);
 
   if (parts.length === 0) {
-    return {
-      fsPath: "",
-      urlPath: "",
-    };
+    return { fsPath: "", urlPath: "" };
   }
 
   for (const part of parts) {
@@ -43,13 +40,9 @@ function normalizeFolder(folder = "common") {
 
 function getFileExtension(file: File): string {
   const extFromMime = IMAGE_MIME_TO_EXT[file.type];
-
-  if (extFromMime) {
-    return extFromMime;
-  }
+  if (extFromMime) return extFromMime;
 
   const extFromName = path.extname(file.name || "").toLowerCase();
-
   if (ALLOWED_EXTENSIONS.includes(extFromName)) {
     return extFromName === ".jpeg" ? ".jpg" : extFromName;
   }
@@ -63,7 +56,6 @@ function assertValidImage(file: File, maxSizeMb: number) {
   }
 
   const maxSizeBytes = maxSizeMb * 1024 * 1024;
-
   if (file.size > maxSizeBytes) {
     throw new Error(`Размер изображения не должен превышать ${maxSizeMb} МБ`);
   }
@@ -86,14 +78,12 @@ export async function uploadImage(
   assertValidImage(file, maxSizeMb);
 
   const normalizedFolder = normalizeFolder(folder);
-
   const uploadDir = path.join(UPLOADS_DIR, normalizedFolder.fsPath);
 
   await fs.mkdir(uploadDir, { recursive: true });
 
   const ext = getFileExtension(file) || ".jpg";
   const fileName = `${Date.now()}-${randomUUID()}${ext}`;
-
   const filePath = path.join(uploadDir, fileName);
 
   const arrayBuffer = await file.arrayBuffer();
@@ -102,11 +92,7 @@ export async function uploadImage(
   await fs.writeFile(filePath, buffer);
 
   const urlParts = [UPLOADS_URL_PREFIX];
-
-  if (normalizedFolder.urlPath) {
-    urlParts.push(normalizedFolder.urlPath);
-  }
-
+  if (normalizedFolder.urlPath) urlParts.push(normalizedFolder.urlPath);
   urlParts.push(fileName);
 
   return urlParts.join("/");
@@ -117,23 +103,15 @@ function getLocalFilePathFromUrl(imageUrl: string): string | null {
     const url = new URL(imageUrl, "http://localhost");
     const pathname = decodeURIComponent(url.pathname);
 
-    if (!pathname.startsWith(`${UPLOADS_URL_PREFIX}/`)) {
-      return null;
-    }
+    if (!pathname.startsWith(`${UPLOADS_URL_PREFIX}/`)) return null;
 
     const relativeToUploads = pathname.slice(`${UPLOADS_URL_PREFIX}/`.length);
-
-    if (!relativeToUploads) {
-      return null;
-    }
+    if (!relativeToUploads) return null;
 
     const filePath = path.join(UPLOADS_DIR, relativeToUploads);
-
     const relative = path.relative(UPLOADS_DIR, filePath);
 
-    if (relative.startsWith("..") || path.isAbsolute(relative)) {
-      return null;
-    }
+    if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
 
     return filePath;
   } catch {
@@ -147,14 +125,12 @@ export async function deleteImage(
   if (!imageUrl) return;
 
   const filePath = getLocalFilePathFromUrl(imageUrl);
-
   if (!filePath) return;
 
   try {
     await fs.unlink(filePath);
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
-
     if (err.code !== "ENOENT") {
       console.error("Ошибка удаления локального изображения:", error);
     }
@@ -165,6 +141,5 @@ export async function deleteImages(
   imageUrls: Array<string | null | undefined>,
 ): Promise<void> {
   const validUrls = imageUrls.filter((url): url is string => Boolean(url));
-
   await Promise.all(validUrls.map((url) => deleteImage(url)));
 }

@@ -227,6 +227,8 @@ export async function updateProduct(
         .filter((img) => keepIds.has(img.id))
         .reduce((m, img) => Math.max(m, img.order), -1);
 
+      const deleteIds = toDelete.map((img) => img.id);
+
       await prisma.$transaction([
         prisma.product.update({
           where: { id },
@@ -239,12 +241,13 @@ export async function updateProduct(
             collectionId,
           },
         }),
-        ...toDelete.map((img) =>
-          prisma.productImage.update({
-            where: { id: img.id },
-            data: softDeleteData(),
-          }),
-        ),
+        ...(deleteIds.length
+          ? [
+              prisma.productImage.deleteMany({
+                where: { id: { in: deleteIds } },
+              }),
+            ]
+          : []),
         ...uploadedUrls.map((url, i) =>
           prisma.productImage.create({
             data: { url, order: maxOrder + 1 + i, productId: id },
@@ -271,13 +274,10 @@ export async function deleteProduct(id: string): Promise<ActionResult<void>> {
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) return failure("Товар не найден");
 
-    await prisma.$transaction([
-      prisma.product.update({ where: { id }, data: softDeleteData() }),
-      prisma.productImage.updateMany({
-        where: { productId: id, deletedAt: null },
-        data: softDeleteData(),
-      }),
-    ]);
+    await prisma.product.update({
+      where: { id },
+      data: softDeleteData(),
+    });
 
     revalidateProductPaths(id);
     return successVoid();
@@ -289,7 +289,10 @@ export async function deleteProduct(id: string): Promise<ActionResult<void>> {
 export async function restoreProduct(id: string): Promise<ActionResult<void>> {
   try {
     await requireAdmin();
-    await prisma.product.update({ where: { id }, data: restoreData() });
+    await prisma.product.update({
+      where: { id },
+      data: restoreData(),
+    });
     revalidateProductPaths(id);
     return successVoid();
   } catch (error: any) {
